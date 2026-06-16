@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BigQuery Release Notes & Share Hub</title>
+    <meta name="description" content="A premium, interactive dashboard to browse official Google Cloud BigQuery release notes and draft/post tweets directly.">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Premium Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom Style Sheet -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header Section -->
+        <header class="app-header">
+            <div class="logo-area">
+                <div class="bq-logo-container">
+                    <i class="fa-solid fa-database database-icon"></i>
+                    <i class="fa-solid fa-magnifying-glass-chart search-overlay-icon"></i>
+                </div>
+                <div>
+                    <h1>BigQuery Release Hub</h1>
+                    <p class="subtitle">Stay updated with Google BigQuery release notes & tweet highlights instantly</p>
+                </div>
+            </div>
+            <div class="actions-area">
+                <button id="refresh-btn" class="btn btn-primary" title="Refresh Release Notes">
+                    <i class="fa-solid fa-arrows-rotate spinner-icon"></i>
+                    <span>Refresh Feed</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Workspace -->
+        <main class="workspace-grid">
+            
+            <!-- Left Panel: Feed Browser -->
+            <section class="feed-panel">
+                <div class="search-filter-bar">
+                    <div class="search-input-wrapper">
+                        <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                        <input type="text" id="search-input" placeholder="Search update content (e.g. Gemini, GA, export)..." aria-label="Search release notes">
+                        <button id="clear-search" class="clear-search-btn" style="display: none;" title="Clear search">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                    
+                    <div class="filter-dropdowns">
+                        <div class="filter-group">
+                            <label for="type-filter">Type</label>
+                            <select id="type-filter" aria-label="Filter by release type">
+                                <option value="all">All Types</option>
+                                <option value="Feature">Features</option>
+                                <option value="Issue">Issues</option>
+                                <option value="Announcement">Announcements</option>
+                                <option value="Breaking">Breaking Changes</option>
+                                <option value="Change">Changes</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Stats summary bar -->
+                <div class="feed-stats-bar">
+                    <span id="results-count">Showing -- updates</span>
+                    <span id="last-updated-time">Last checked: Just now</span>
+                </div>
+
+                <!-- Feed Container -->
+                <div class="feed-scroll-container">
+                    <!-- Loading State -->
+                    <div id="feed-loading" class="loading-state">
+                        <div class="loading-spinner"></div>
+                        <p>Fetching BigQuery release notes...</p>
+                    </div>
+
+                    <!-- Error State -->
+                    <div id="feed-error" class="error-state" style="display: none;">
+                        <i class="fa-solid fa-triangle-exclamation error-icon"></i>
+                        <p class="error-msg">Failed to load release notes feed.</p>
+                        <button id="retry-btn" class="btn btn-secondary">
+                            <i class="fa-solid fa-arrows-rotate"></i> Retry
+                        </button>
+                    </div>
+
+                    <!-- Empty State -->
+                    <div id="feed-empty" class="empty-state" style="display: none;">
+                        <i class="fa-solid fa-ghost empty-icon"></i>
+                        <p>No release notes matches your criteria.</p>
+                    </div>
+
+                    <!-- Actual Timeline List -->
+                    <div id="timeline-list" class="timeline-list"></div>
+                </div>
+            </section>
+
+            <!-- Right Panel: Twitter Editor (Sticky/Fixed) -->
+            <aside class="editor-panel">
+                <div class="editor-card">
+                    <div class="editor-header">
+                        <h2>
+                            <i class="fa-brands fa-x-twitter x-logo"></i>
+                            <span>Draft Spotlight</span>
+                        </h2>
+                        <span id="tweet-mode-indicator" class="badge-neutral">No Selection</span>
+                    </div>
+
+                    <div class="editor-body">
+                        <div class="source-update-preview" id="source-preview">
+                            <p class="preview-placeholder">Select a release note from the feed on the left to start drafting a tweet about it.</p>
+                            <div class="preview-content-box" style="display: none;">
+                                <div class="preview-meta">
+                                    <span class="preview-date">June 15, 2026</span>
+                                    <span class="preview-type-badge type-feature">Feature</span>
+                                </div>
+                                <div class="preview-text-snippet"></div>
+                            </div>
+                        </div>
+
+                        <div class="draft-textarea-wrapper">
+                            <textarea id="tweet-textarea" placeholder="Your tweet draft will appear here. You can edit it freely before posting!" aria-label="Tweet editor text area" disabled></textarea>
+                            <div class="textarea-actions">
+                                <button id="reset-draft-btn" class="btn-icon-label" title="Reset draft to original text" disabled>
+                                    <i class="fa-solid fa-rotate-left"></i>
+                                    <span>Reset</span>
+                                </button>
+                                <button id="template-btn" class="btn-icon-label" title="Switch style template" disabled>
+                                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                                    <span>Styles</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Limit Indicator -->
+                        <div class="draft-counter-row">
+                            <div class="character-progress-container">
+                                <div class="progress-bar-bg">
+                                    <div id="char-progress" class="progress-bar" style="width: 0%;"></div>
+                                </div>
+                                <span id="char-count">0 / 280</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="editor-footer">
+                        <button id="copy-clipboard-btn" class="btn btn-secondary btn-full" disabled>
+                            <i class="fa-regular fa-clipboard"></i>
+                            <span>Copy Text</span>
+                        </button>
+                        <button id="tweet-btn" class="btn btn-accent btn-full" disabled>
+                            <i class="fa-brands fa-x-twitter"></i>
+                            <span>Post Highlight</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Interactive Tips -->
+                <div class="tips-card">
+                    <h3><i class="fa-regular fa-lightbulb tip-bulb"></i> Share Tips</h3>
+                    <ul>
+                        <li>Click on any update to load its text.</li>
+                        <li>Press the <strong>Styles</strong> button to toggle between professional and enthusiastic formats.</li>
+                        <li>Add hashtags like <code>#BigQuery</code> or <code>#GoogleCloud</code> to boost discoverability!</li>
+                    </ul>
+                </div>
+            </aside>
+        </main>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
